@@ -1,0 +1,214 @@
+math.randomseed(os.time())
+
+local estado = {
+    usuario = nil,
+    amenazas_detectadas = 0
+}
+
+-- Base de conocimiento de ciberseguridad y desinfección
+local base_seguridad = {
+    {
+        tema = "saludo",
+        claves = {"hola", "buenos dias", "buenas tardes", "hey", "iniciar", "ayuda"},
+        respuestas = {
+            "Sistema ViruzBot en línea{usuario}. Reporta algún síntoma o usa 'escanear [ruta]' para revisar archivos.",
+            "¡Hola{usuario}! Soy ViruzBot, tu asistente de diagnóstico y limpieza. ¿Qué actividad sospechosa notas en tu equipo?"
+        }
+    },
+    {
+        tema = "navegador_secuestrado",
+        claves = {"navegador", "anuncios", "popups", "ventanas", "pagina de inicio", "chrome", "edge", "adware"},
+        respuestas = {
+            "[DIAGNÓSTICO: Posible Adware / Browser Hijacker]\nPasos de limpieza:\n1. Ve a la configuración de tu navegador y restablece la configuración original.\n2. Elimina extensiones que no reconozcas.\n3. Revisa en 'Agregar o quitar programas' si se instaló algo reciente y desinstálalo."
+        }
+    },
+    {
+        tema = "pc_lenta",
+        claves = {"lenta", "lento", "trabada", "cpu", "ventilador", "consumo", "minero"},
+        respuestas = {
+            "[DIAGNÓSTICO: Posible proceso oculto o Cryptojacking]\nPasos de limpieza:\n1. Abre el Administrador de Tareas (Ctrl + Shift + Esc).\n2. Ordena por consumo de CPU o Memoria.\n3. Si ves un proceso desconocido usando más del 70%, busca su ubicación y analízalo antes de finalizarlo."
+        }
+    },
+    {
+        tema = "usb_accesos_directos",
+        claves = {"usb", "memoria", "accesos directos", "archivos ocultos", "pendrive"},
+        respuestas = {
+            "[DIAGNÓSTICO: Gusano de accesos directos en USB]\nPasos de reparación:\n1. No abras los accesos directos.\n2. Abre CMD como administrador en la letra de tu USB.\n3. Ejecuta: attrib -h -r -s /s /d *.* para recuperar tus carpetas reales y borra los archivos .lnk o .vbs."
+        }
+    },
+    {
+        tema = "ransomware",
+        claves = {"encriptado", "secuestrado", "rescate", "no abren", "extension rara", "ransomware"},
+        respuestas = {
+            "[ALERTA CRÍTICA: Posible Ransomware]\nAcción inmediata:\n1. Desconecta el equipo de Internet (Wi-Fi / cable) de inmediato para evitar que se propague.\n2. NO pagues ningún rescate.\n3. Apaga el equipo y busca ayuda profesional para intentar recuperar copias sombra o usar herramientas de NoMoreRansom."
+        }
+    },
+    {
+        tema = "prevencion",
+        claves = {"proteger", "prevenir", "consejos", "antivirus", "seguridad"},
+        respuestas = {
+            "Reglas de oro de ViruzBot:\n• Mantén el sistema operativo actualizado.\n• Nunca ejecutes archivos .bat, .vbs o .exe descargados de enlaces dudosos.\n• Activa la autenticación en dos pasos (2FA) en tus cuentas."
+        }
+    }
+}
+
+local function normalizar(texto)
+    local t = string.lower(texto)
+    t = t:gsub("[¿?¡!.,;:]", "")
+    return t:match("^%s*(.-)%s*$")
+end
+
+-- Herramienta 1: Analizador heurístico básico de URLs
+local function analizar_url(url)
+    local sospechas = {}
+    local u = string.lower(url)
+
+    if u:match("^http://") then
+        table.insert(sospechas, "Usa HTTP sin cifrado (inseguro).")
+    end
+    if u:match("%d+%.%d+%.%d+%.%d+") then
+        table.insert(sospechas, "Usa una dirección IP directa en lugar de un dominio real.")
+    end
+    if u:match("@") then
+        table.insert(sospechas, "Contiene '@', técnica común para ocultar el destino real.")
+    end
+    if u:find("login") or u:find("verify") or u:find("banco") or u:find("premio") or u:find("free") then
+        table.insert(sospechas, "Contiene palabras clave típicas de ingeniería social o Phishing.")
+    end
+    if #u > 75 then
+        table.insert(sospechas, "URL excesivamente larga (posible ofuscación).")
+    end
+
+    if #sospechas == 0 then
+        return "[ANÁLISIS LIMPIO] La estructura del enlace no muestra señales obvias de phishing, pero mantén precaución."
+    else
+        estado.amenazas_detectadas = estado.amenazas_detectadas + 1
+        return "[ALERTA DE ENLACE SOSPECHOSO]\nSe detectaron " .. #sospechas .. " señales de riesgo:\n - " .. table.concat(sospechas, "\n - ")
+    end
+end
+
+-- Herramienta 2: Escáner de archivos en directorio local (Windows / Linux / Mac)
+local function escanear_carpeta(ruta)
+    -- Sanitiza comillas para evitar inyección de comandos
+    ruta = ruta:gsub('["\']', "")
+    if ruta == "" then ruta = "." end
+
+    local es_windows = package.config:sub(1,1) == "\\"
+    local comando = es_windows and ('dir /b "' .. ruta .. '" 2>nul') or ('ls -1 "' .. ruta .. '" 2>/dev/null')
+    
+    local pipe = io.popen(comando)
+    if not pipe then
+        return "[ERROR] No se pudo acceder al sistema de archivos."
+    end
+
+    local extensiones_riesgo = {"%.exe$", "%.bat$", "%.vbs$", "%.scr$", "%.ps1$", "%.cmd$", "%.js$"}
+    local encontrados = {}
+    local total_archivos = 0
+
+    for archivo in pipe:lines() do
+        total_archivos = total_archivos + 1
+        local nombre_min = string.lower(archivo)
+        for _, ext in ipairs(extensiones_riesgo) do
+            if nombre_min:match(ext) then
+                table.insert(encontrados, archivo)
+                break
+            end
+        end
+    end
+    pipe:close()
+
+    if total_archivos == 0 then
+        return "[ESCANEO] La ruta '" .. ruta .. "' está vacía o no existe."
+    end
+
+    if #encontrados > 0 then
+        estado.amenazas_detectadas = estado.amenazas_detectadas + #encontrados
+        return "[ESCANEO COMPLETADO] Se revisaron " .. total_archivos .. " elementos.\n" ..
+               "¡ATENCIÓN! Se hallaron " .. #encontrados .. " archivos ejecutables/scripts potencialmente riesgosos:\n • " ..
+               table.concat(encontrados, "\n • ") ..
+               "\nRecomendación: Verifica su origen antes de abrirlos o elimínalos si no los reconoces."
+    else
+        return "[ESCANEO LIMPIO] Se revisaron " .. total_archivos .. " elementos en '" .. ruta .. "'. No se encontraron ejecutables ni scripts sospechosos."
+    end
+end
+
+-- Procesador principal de ViruzBot
+local function responder_viruzbot(entrada)
+    local limpio = normalizar(entrada)
+
+    if limpio == "" then
+        return "Esperando instrucciones o reporte de síntomas..."
+    end
+
+    -- Guardar nombre de operador
+    local nombre = limpio:match("me llamo%s+(.+)") or limpio:match("soy%s+(.+)")
+    if nombre then
+        estado.usuario = nombre:sub(1,1):upper() .. nombre:sub(2)
+        return "Operador registrado: " .. estado.usuario .. ". Todos los módulos de defensa están listos."
+    end
+
+    -- Comando: Analizar URL
+    local url = entrada:match("^[Aa]naliza[r]?%s+(https?://%S+)") or entrada:match("^[Rr]evisa[r]?%s+(https?://%S+)")
+    if url then
+        return analizar_url(url)
+    end
+
+    -- Comando: Escanear carpeta
+    local ruta = entrada:match("^[Ee]scanea[r]?%s+(.+)")
+    if ruta then
+        return escanear_carpeta(ruta)
+    end
+
+    -- Comando: Reporte de estado
+    if limpio == "estado" or limpio == "reporte" then
+        return "[REPORTE DE SESIÓN]\n • Operador: " .. (estado.usuario or "Anónimo") ..
+               "\n • Alertas detectadas en esta sesión: " .. estado.amenazas_detectadas
+    end
+
+    -- Búsqueda en base de diagnóstico
+    local mejor_tema = nil
+    local max_puntos = 0
+
+    for _, item in ipairs(base_seguridad) do
+        local puntos = 0
+        for _, clave in ipairs(item.claves) do
+            if string.find(limpio, clave, 1, true) then
+                puntos = puntos + #clave
+            end
+        end
+        if puntos > max_puntos then
+            max_puntos = puntos
+            mejor_tema = item
+        end
+    end
+
+    if mejor_tema then
+        local resp = mejor_tema.respuestas[math.random(#mejor_tema.respuestas)]
+        local tag_usuario = estado.usuario and (" " .. estado.usuario) or ""
+        return resp:gsub("{usuario}", tag_usuario)
+    end
+
+    return "No tengo un protocolo específico para eso. Describe el síntoma (ej. 'mi navegador tiene anuncios', 'mi usb tiene accesos directos') o usa los comandos 'escanear' / 'analizar'."
+end
+
+-- Interfaz de consola
+print("====================================================")
+print("         VIRUZBOT v1.0 - DEFENSA Y LIMPIEZA         ")
+print("====================================================")
+print("Comandos operativos:")
+print(" • 'escanear [ruta]'     -> Busca scripts/ejecutables en una carpeta (ej. escanear .)")
+print(" • 'analizar [URL]'      -> Revisa si un enlace parece phishing")
+print(" • 'reporte'             -> Muestra el resumen de amenazas detectadas")
+print(" • 'salir'               -> Apaga ViruzBot\n")
+
+while true do
+    io.write("Operador > ")
+    local entrada = io.read()
+
+    if not entrada or normalizar(entrada) == "salir" then
+        print("\nViruzBot > Cerrando módulos de protección. ¡Mantén tu sistema seguro!")
+        break
+    end
+
+    print("\nViruzBot > " .. responder_viruzbot(entrada) .. "\n")
+end
